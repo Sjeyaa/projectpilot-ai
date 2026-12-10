@@ -4,9 +4,12 @@ import prisma from "../config/prisma.js";
 import { RegisterInput } from "../validators/auth.validator.js";
 import { generateAccessToken } from "../config/jwt.js";
 import { createRefreshSession } from "./session.service.js";
+import {
+    createEmailVerification
+} from "./email-verification.service.js";
+
 
 export const registerUser = async (data: RegisterInput) => {
-    // Check whether the email already exists
     const existingUser = await prisma.user.findUnique({
         where: {
             email: data.email
@@ -14,18 +17,18 @@ export const registerUser = async (data: RegisterInput) => {
     });
 
     if (existingUser) {
-        const error = new Error("Email is already registered") as Error & {
-            statusCode?: number;
-        };
+        const error = new Error(
+            "Email is already registered"
+        ) as Error & { statusCode?: number };
 
         error.statusCode = 409;
         throw error;
     }
 
-    // Hash the password
+    // 1. Hash password
     const passwordHash = await bcrypt.hash(data.password, 12);
 
-    // Save the user in PostgreSQL
+    // 2. Create user
     const user = await prisma.user.create({
         data: {
             name: data.name,
@@ -37,10 +40,15 @@ export const registerUser = async (data: RegisterInput) => {
             name: true,
             email: true,
             role: true,
+            emailVerified: true,
             createdAt: true
         }
     });
 
+    // 3. Generate OTP and send verification email
+    await createEmailVerification(user.id, user.email);
+
+    // 4. Return user information
     return user;
 };
 
@@ -61,6 +69,15 @@ export const loginUser = async (
             statusCode?: number;
         };
         error.statusCode = 401;
+        throw error;
+    }
+
+    if (!user.emailVerified) {
+        const error = new Error(
+            "Please verify your email before logging in"
+        ) as Error & { statusCode?: number };
+
+        error.statusCode = 403;
         throw error;
     }
 

@@ -8,6 +8,18 @@ import { successResponse } from "../utils/api-response.js";
 import { rotateRefreshSession } from "../services/session.service.js";
 import { logoutUser } from "../services/logout.service.js";
 import { AuthRequest } from "../middleware/auth.middleware.js";
+import {
+    verifyEmailOtp, resendEmailVerification, verifyEmailLink
+} from "../services/email-verification.service.js";
+
+import {
+    verifyEmailOtpSchema
+} from "../validators/auth.validator.js";
+
+import {
+    resendOtpSchema
+} from "../validators/auth.validator.js";
+
 
 export const register = async (
     req: Request,
@@ -163,3 +175,90 @@ export const logout = async (
     }
 };
 
+export const verifyEmail = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const validation = verifyEmailOtpSchema.safeParse(req.body);
+
+        if (!validation.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid input",
+                errors: validation.error.flatten()
+            });
+        }
+
+        const result = await verifyEmailOtp(
+            validation.data.email,
+            validation.data.otp
+        );
+
+        return successResponse(
+            res,
+            "Email verified successfully",
+            result
+        );
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const resendOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const validation = resendOtpSchema.safeParse(req.body);
+
+        if (!validation.success) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid email address"
+            });
+        }
+
+        const result = await resendEmailVerification(
+            validation.data.email
+        );
+
+        return successResponse(
+            res,
+            "Verification email sent",
+            result
+        );
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const verifyEmailByLink = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+) => {
+    try {
+        const token = req.query.token;
+
+        if (typeof token !== "string" || token.length !== 64) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid verification token"
+            });
+        }
+
+        const result = await verifyEmailLink(token);
+
+        return successResponse(
+            res,
+            "Email verified successfully",
+            result
+        );
+    } catch (error) {
+        next(error);
+    }
+};

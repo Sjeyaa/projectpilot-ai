@@ -19,6 +19,9 @@ model User {
   passwordHash String
   role         Role   @default(USER)
 
+  emailVerified Boolean    @default(false)
+  emailOtps     EmailOtp[]
+
   sessions RefreshSession[]
 
   createdAt DateTime @default(now())
@@ -36,6 +39,23 @@ model RefreshSession {
   revokedAt DateTime?
   userAgent String?
   ipAddress String?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model EmailOtp {
+  id String @id @default(uuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  otpHash               String
+  verificationTokenHash String? @unique
+
+  expiresAt  DateTime
+  verifiedAt DateTime?
 
   createdAt DateTime @default(now())
 
